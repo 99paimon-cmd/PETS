@@ -110,3 +110,24 @@ button,a,input,select,textarea{touch-action:manipulation}
 .crop-controls .secondary{min-height:36px;font-size:13px;padding:7px 12px}
 @media(max-width:375px){.pet-photo-editor .photo-preview{width:108px;height:108px}}
 .pet-photo-editor .photo-preview{width:clamp(96px,32vw,128px);height:auto;aspect-ratio:1;align-self:center}
+
+/* v1.11 — medicine catalog, custom colors and multi-medicine calendar days. */
+.medicine-catalog .cardhead{flex-wrap:wrap;margin-bottom:12px}
+.medicine-catalog .cardhead .secondary{color:var(--outer-ink);font-size:14px;min-height:40px;padding:8px 12px}
+.medicine-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:8px}
+.medicine-cell{display:flex;align-items:center;text-align:left;gap:10px;min-width:0;min-height:48px;padding:9px 11px;background:var(--surface);color:var(--ink);border:1px solid var(--inner-border);border-radius:11px;font-weight:650;font-size:14px}
+.medicine-cell:hover{background:var(--mauve)}
+.medicine-cell span:not(.medicine-edit){min-width:0;flex:1;overflow-wrap:anywhere}
+.medicine-swatch{display:block;width:21px;height:21px;flex-shrink:0;border-radius:6px;border:1px solid #211b1b66;background:var(--medicine-color)}
+.medicine-edit{font-size:21px;line-height:1;font-weight:400}
+#modalBody input[type=color]{height:48px;padding:5px 8px;cursor:pointer}
+.medicine-palette{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.medicine-color-option{aspect-ratio:1;min-width:0;border-radius:9px;background:var(--medicine-color);border:1px solid #211b1b77}
+.medicine-color-option[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
+#manualMedicine[hidden]{display:none}
+.day.has-record.med.med-colored{background:var(--day-med-bg);color:var(--day-med-ink);border-color:#211b1b55}
+.day.med-colored .num,.day.med-colored .eventmark.med{background:var(--day-med-label,transparent);color:var(--day-med-ink);padding:2px 3px;border-radius:5px;max-width:100%}
+.day.med-colored .num{font-weight:750}
+.day.med-colored.selected{outline:2px solid #fff;outline-offset:-3px;box-shadow:inset 0 0 0 5px #211b1b}
+.tile.eventmark.med[style]{background:var(--medicine-color);color:var(--medicine-ink);border:1px solid #211b1b55}
+@media(max-width:480px){.medicine-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.medicine-cell{gap:7px;padding:8px}.medicine-swatch{width:18px;height:18px}.medicine-palette{gap:5px}}
