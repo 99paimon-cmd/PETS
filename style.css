@@ -42,3 +42,21 @@ aside{border-color:#69524a}.topdate,.foot,.foot small,.footerlabel{color:var(--o
 input,select,textarea,.textarea{background:var(--fig);color:var(--outer-ink);border:1px solid var(--inner-border);outline-color:var(--mauve)}input::placeholder,textarea::placeholder{color:var(--secondary-on-fig);opacity:1}input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--outer-ink);outline-offset:3px}
 dialog{background:var(--panel-bg);color:var(--ink);border-color:var(--inner-border);backdrop-filter:blur(10px)}dialog label,dialog .muted{color:var(--ink)}dialog::backdrop{background:#201916a8;backdrop-filter:blur(4px)}.autoage{background:var(--fig);color:var(--outer-ink)}.toast{background:var(--fig);color:var(--outer-ink);border:1px solid var(--inner-border)}
 @media(max-width:700px){.mobilebrand .logo{width:108px;height:54px;border-radius:12px}.mobilebrand .logo img{border-radius:12px}.bottomnav{background:var(--bg);border-color:#69524a;gap:6px;padding-left:7px;padding-right:7px}.bottomnav .navitem{border-radius:11px}}
+
+/* v1.4 — stable viewport, equal form widths and compact pet chooser. */
+html,body{width:100%;max-width:100%;overflow-x:hidden;touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,a,input,select,textarea{touch-action:manipulation}
+#modal{max-width:min(480px,calc(100vw - 24px));width:calc(100vw - 24px);min-width:0;box-sizing:border-box;overflow-x:hidden}
+#form,#modalBody,#modalBody label,#manualAge,#modalBody .agefields{min-width:0;max-width:100%;width:100%;box-sizing:border-box}
+#modalBody{grid-template-columns:minmax(0,1fr)}
+#modalBody label{grid-template-columns:minmax(0,1fr)}
+#modalBody input,#modalBody select,#modalBody textarea{display:block;width:100%;max-width:100%;min-width:0;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;font-size:16px;margin:0}
+#modalBody input[type="date"]{width:100%;max-width:100%;min-width:0;min-inline-size:0;-webkit-appearance:none;appearance:none;min-height:44px}
+#modalBody input[type="date"]::-webkit-date-and-time-value{text-align:left;min-width:0;min-height:1.2em}
+#modalBody input[type="date"]::-webkit-datetime-edit{display:inline-block;min-width:0;max-width:100%;padding:0}
+.petnamegrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;margin-bottom:16px}
+.petnamecell{display:flex;align-items:center;justify-content:center;min-height:52px;min-width:0;width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--inner-border);border-radius:13px;padding:12px 10px;font-weight:650;font-size:16px;line-height:1.25;overflow-wrap:anywhere;white-space:normal;text-align:center}
+.petnamecell:hover{background:var(--mauve)}
+.petnamecell.active{background:var(--fig);border-color:var(--fig);color:var(--outer-ink);outline:1px solid var(--outer-ink);outline-offset:-3px}
+.select-prompt{padding:24px 12px;color:var(--ink)}
+@media(max-width:480px){.petnamegrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.petnamecell{min-height:48px;font-size:15px;padding:10px 8px}}
