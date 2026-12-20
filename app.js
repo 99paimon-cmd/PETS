@@ -33,22 +33,56 @@ const clamp=(value,min,max,fallback)=>value===undefined||value===null||value==='
 function cropValues(p){return {photoX:clamp(p?.photoX,0,100,50),photoY:clamp(p?.photoY,0,100,50),photoZoom:clamp(p?.photoZoom,1,3,1)}}
 function cropStyle(p){const c=cropValues(p);return 'object-position:'+c.photoX+'% '+c.photoY+'%;transform-origin:'+c.photoX+'% '+c.photoY+'%;transform:scale('+c.photoZoom+')'}
 function petAvatar(p){return validPhoto(p?.photo)?'<img class="pet-avatar-photo" src="'+esc(p.photo)+'" style="'+cropStyle(p)+'" draggable="false" alt="Фото '+esc(p.name||'питомца')+'">':icon(p||{kind:'other'})}
-function applyCrop(){const image=$('#petPhotoPreview img');if(image&&mode?.kind==='pet')image.style.cssText=cropStyle(mode)}
-function shiftCrop(dx,dy,preview){
-  const image=preview?.querySelector('img');if(!image||!image.naturalWidth||!image.naturalHeight||mode?.kind!=='pet')return;
-  const w=preview.clientWidth,h=preview.clientHeight,c=cropValues(mode),cover=Math.max(w/image.naturalWidth,h/image.naturalHeight);
-  const overflowX=image.naturalWidth*cover*c.photoZoom-w,overflowY=image.naturalHeight*cover*c.photoZoom-h;
-  mode.photoX=overflowX>0?clamp(c.photoX-dx*100/overflowX,0,100,50):c.photoX;
-  mode.photoY=overflowY>0?clamp(c.photoY-dy*100/overflowY,0,100,50):c.photoY;
-  applyCrop();
+// Crop editing keeps the original photo and only changes its framing.
+let photoCrop=null;
+const cropPointers=new Map();
+function cropFrame(){return $('#cropFrame')}
+function applyCrop(){const image=$('#cropFrame img');if(image&&photoCrop)image.style.cssText=cropStyle(photoCrop)}
+function openPhotoCrop(p,owner=null){
+  if(!validPhoto(p?.photo)||$('#cropModal').open)return;
+  photoCrop={...cropValues(p),photo:p.photo,name:p.name,owner,petId:p.id};
+  cropPointers.clear();cropFrame().innerHTML=petAvatar(photoCrop);
+  $('#cropModal').showModal();cropFrame().focus({preventScroll:true});
 }
-
-function photoFields(p){return '<div class="pet-photo-editor"><div id="petPhotoPreview" class="avatar photo-preview" tabindex="0" aria-label="Область фото: перетащите изображение или используйте клавиши со стрелками">'+petAvatar(p)+'</div><div class="photo-controls"><label>Фото питомца</label><input id="petPhotoInput" type="file" accept="image/*" hidden><button type="button" class="secondary" data-action="pick-photo" id="pickPhotoBtn">'+(validPhoto(p?.photo)?'Заменить фото':'Добавить фото')+'</button><button type="button" class="photo-remove" data-action="remove-photo" id="removePhotoBtn" '+(!validPhoto(p?.photo)?'hidden':'')+'>Удалить фото</button><small id="photoStatus" class="muted" role="status"></small></div></div><div id="photoCropControls" '+(!validPhoto(p?.photo)?'hidden':'')+'><p class="muted crop-instruction">Перетаскивайте фото, чтобы выбрать область.</p><div class="crop-controls"><label for="photoZoom">Масштаб<input id="photoZoom" type="range" min="1" max="3" step="0.05" value="'+cropValues(p).photoZoom+'"></label><button type="button" class="secondary" data-action="reset-crop">Сбросить</button></div></div>'}
+function finishPhotoCrop(apply){
+  if(!photoCrop)return;
+  const draft=photoCrop;
+  if(apply){
+    const values=cropValues(draft);
+    if(draft.owner){if(mode===draft.owner){Object.assign(mode,values);refreshPhoto()}}
+    else{const i=state.pets.findIndex(p=>p.id===draft.petId);if(i>=0){const previous=state.pets[i];state.pets[i]={...previous,...values};if(!save()){state.pets[i]=previous;return}render();toast('Фото сохранено')}}
+  }
+  photoCrop=null;cropPointers.clear();$('#cropModal').close();
+}
+function transformCrop(oldPoint,newPoint,ratio=1){
+  const frame=cropFrame(),image=frame?.querySelector('img');
+  if(!photoCrop||!image?.naturalWidth||!image.naturalHeight||!Number.isFinite(ratio)||ratio<=0)return;
+  const w=frame.clientWidth,h=frame.clientHeight;if(!w||!h)return;
+  const c=cropValues(photoCrop),cover=Math.max(w/image.naturalWidth,h/image.naturalHeight),zoom=clamp(c.photoZoom*ratio,1,3,1),scale=zoom/c.photoZoom;
+  function position(size,base,prior,from,to){
+    const oldOverflow=Math.max(0,base*c.photoZoom-size),newOverflow=Math.max(0,base*zoom-size);
+    if(newOverflow<0.00001)return prior;
+    const oldOffset=-oldOverflow*prior/100,newOffset=to-(from-oldOffset)*scale;
+    return clamp(-newOffset/newOverflow*100,0,100,50);
+  }
+  photoCrop.photoX=position(w,image.naturalWidth*cover,c.photoX,oldPoint.x,newPoint.x);
+  photoCrop.photoY=position(h,image.naturalHeight*cover,c.photoY,oldPoint.y,newPoint.y);
+  photoCrop.photoZoom=zoom;applyCrop();
+}
+function cropPoint(e){const r=cropFrame().getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
+function cropGesture(){
+  const points=[...cropPointers.values()];if(!points.length)return null;
+  if(points.length===1)return {...points[0],distance:0};
+  const [a,b]=points;return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,distance:Math.hypot(a.x-b.x,a.y-b.y)};
+}
+function photoFields(p){return '<div class="pet-photo-editor"><button type="button" id="petPhotoPreview" class="avatar photo-preview" data-action="crop-photo" aria-label="'+(validPhoto(p?.photo)?'Редактировать фото':'Добавить фото')+'">'+petAvatar(p)+'</button><div class="photo-controls"><label>Фото питомца</label><input id="petPhotoInput" type="file" accept="image/*" hidden><button type="button" class="secondary" data-action="pick-photo" id="pickPhotoBtn">'+(validPhoto(p?.photo)?'Заменить фото':'Добавить фото')+'</button><button type="button" class="photo-remove" data-action="remove-photo" id="removePhotoBtn" '+(!validPhoto(p?.photo)?'hidden':'')+'>Удалить фото</button><small id="photoStatus" class="muted" role="status"></small></div></div>'}
 function refreshPhoto(){
   if(mode?.kind!=='pet')return;
   const preview=$('#petPhotoPreview'),pick=$('#pickPhotoBtn'),remove=$('#removePhotoBtn');
   if(!preview||!pick||!remove)return;
-  preview.innerHTML=petAvatar({...mode,kind:$('#form').elements.kind?.value||'other'});const controls=$('#photoCropControls'),zoom=$('#photoZoom');if(controls)controls.hidden=!validPhoto(mode.photo);if(zoom)zoom.value=cropValues(mode).photoZoom;
+  preview.innerHTML=petAvatar({...mode,kind:$('#form').elements.kind?.value||'other'});
+  preview.setAttribute('aria-label',validPhoto(mode.photo)?'Редактировать фото':'Добавить фото');
+  preview.disabled=!!mode.photoLoading;
   pick.textContent=validPhoto(mode.photo)?'Заменить фото':'Добавить фото';
   remove.hidden=!validPhoto(mode.photo);
   let submit=$('#modalActions button[type="submit"]');if(submit)submit.disabled=!!mode.photoLoading;
@@ -78,7 +112,7 @@ async function loadPhoto(file){
   $('#photoStatus').textContent='Подготовка фото…';refreshPhoto();
   try{const photo=await resizePhoto(file);if(mode!==owner||owner.photoToken!==token)return;owner.photo=photo;Object.assign(owner,cropValues({}));$('#photoStatus').textContent='Фото готово к сохранению.'}
   catch{if(mode===owner&&owner.photoToken===token)$('#photoStatus').textContent='Не удалось открыть фото. Выберите JPG или PNG размером до 30 МБ.'}
-  finally{if(mode===owner&&owner.photoToken===token){owner.photoLoading=false;refreshPhoto()}}
+  finally{if(mode===owner&&owner.photoToken===token){owner.photoLoading=false;refreshPhoto();if(validPhoto(owner.photo)&&$('#photoStatus').textContent==='Фото готово к сохранению.')openPhotoCrop(owner,owner)}}
 }
 function sterilizationLabel(p){return p.sterilization==='yes'?'Проведена':p.sterilization==='no'?'Не проведена':'Не указано'}
 function sterilizationFields(p){
@@ -91,7 +125,7 @@ function updateSterilization(){
   wrap.hidden=status.value!=='yes';
   dateField.disabled=wrap.hidden;
 }
-function pets(){return head('Питомцы',state.pets.length?addpet:'')+(state.pets.length?'<div class="petlist">'+state.pets.map(p=>'<article class="card petcard"><div class="profile"><span class="avatar">'+petAvatar(p)+'</span><div class="info"><h2>'+esc(p.name)+'</h2><small>'+esc(kind(p))+(p.breed?' · '+esc(p.breed):'')+'</small></div></div><div class="petfacts"><div><span class="muted">Дата рождения</span><strong>'+(p.birthday?esc(fmt(p.birthday,{day:'numeric',month:'long',year:'numeric'})):'Не указана')+'</strong></div><div><span class="muted">Возраст</span><strong>'+esc(age(p))+'</strong></div><div><span class="muted">Стерилизация</span><strong>'+esc(sterilizationLabel(p))+'</strong></div>'+(p.sterilization==='yes'?'<div><span class="muted">Дата стерилизации</span><strong>'+(p.sterilizationDate?esc(fmt(p.sterilizationDate,{day:'numeric',month:'long',year:'numeric'})):'Не указана')+'</strong></div>':'')+'</div>'+(p.note?'<p class="muted petnote">'+esc(p.note)+'</p>':'')+'<div class="actions"><button class="secondary" data-edit-pet="'+esc(p.id)+'">Редактировать</button></div></article>').join('')+'</div>':empty())}
+function pets(){return head('Питомцы',state.pets.length?addpet:'')+(state.pets.length?'<div class="petlist">'+state.pets.map(p=>'<article class="card petcard"><div class="profile"><button type="button" class="avatar pet-photo-button" data-pet-photo="'+esc(p.id)+'" aria-label="'+(validPhoto(p.photo)?'Редактировать фото ':'Добавить фото ')+esc(p.name)+'">'+petAvatar(p)+'</button><div class="info"><h2>'+esc(p.name)+'</h2><small>'+esc(kind(p))+(p.breed?' · '+esc(p.breed):'')+'</small></div></div><div class="petfacts"><div><span class="muted">Дата рождения</span><strong>'+(p.birthday?esc(fmt(p.birthday,{day:'numeric',month:'long',year:'numeric'})):'Не указана')+'</strong></div><div><span class="muted">Возраст</span><strong>'+esc(age(p))+'</strong></div><div><span class="muted">Стерилизация</span><strong>'+esc(sterilizationLabel(p))+'</strong></div>'+(p.sterilization==='yes'?'<div><span class="muted">Дата стерилизации</span><strong>'+(p.sterilizationDate?esc(fmt(p.sterilizationDate,{day:'numeric',month:'long',year:'numeric'})):'Не указана')+'</strong></div>':'')+'</div>'+(p.note?'<p class="muted petnote">'+esc(p.note)+'</p>':'')+'<div class="actions"><button class="secondary" data-edit-pet="'+esc(p.id)+'">Редактировать</button></div></article>').join('')+'</div>':empty())}
 function petSelect(type){
   return '<div class="petnamegrid" role="group" aria-label="Выберите питомца">'+state.pets.map(p=>{
     const active=openedPets[type]===p.id;
@@ -146,18 +180,38 @@ function medEventFields(e){const picked=findMedicine(e);return (state.medicines.
 function updateMedicineSelect(){const select=$('#medicineSelect'),wrap=$('#manualMedicine'),title=$('#form').elements.title;if(!select||!wrap||!title)return;wrap.hidden=!!select.value;title.disabled=!!select.value;title.required=!select.value}
 function editEvent(type,e){let t=types[type];if(!current()||!t)return;modal(e?.id?'Редактировать запись':t.add,'<label>Питомец<select name="petId">'+state.pets.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===(e?.petId||current()?.id)?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label>'+field('Дата','date',e?.date||day,'type="date" required')+(type==='med'?medEventFields(e):field(t.title+' (необязательно)','title',e?.title,'maxlength="150"'))+field(t.detail+' (необязательно)',t.field,e?.[t.field],'maxlength="150"')+ta('Заметка','note',e?.note),e?.id?'<button type="button" class="danger" data-delete-event="'+esc(e.id)+'">Удалить</button>':'',{kind:'event',id:e?.id,type,original:e})}
 function close(){$('#modal').close();mode=null}
-function action(a){if(a==='reset-crop'){if(mode?.kind==='pet'){Object.assign(mode,cropValues({}));refreshPhoto()}return}if(a==='pick-photo'){if(mode?.kind==='pet')$('#petPhotoInput').click();return}if(a==='remove-photo'){if(mode?.kind==='pet'){mode.photoToken=(mode.photoToken||0)+1;mode.photo='';Object.assign(mode,cropValues({}));mode.photoLoading=false;$('#petPhotoInput').value='';$('#photoStatus').textContent='';refreshPhoto()}return}if(a==='add-medicine')editMedicine();else if(a==='add-pet')editPet();else if(a==='add-event')editEvent(page());else if(a==='close')close();else if(a==='today'){setPeriod(today());render()}else if(a==='month-view'){yearView=false;render()}else if(a==='year-view'){year=Number(month.slice(0,4));yearView=true;render()}else if(a==='prev-year'||a==='next-year'){let y=year+(a==='prev-year'?-1:1);if(y>=1&&y<=9999)setPeriod(defaultDayForYear(y));render()}else if(a==='prev'||a==='next'){let d=parse(month+'-01');d.setMonth(d.getMonth()+(a==='prev'?-1:1));setPeriod(date(d).slice(0,7)+'-01');render()}else if(a==='export'){let u=URL.createObjectURL(new Blob([JSON.stringify({version:3,...state},null,2)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='PETS-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}else if(a==='import')$('#importfile').click()}
-document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;let d=b.dataset;if(d.nav){go(d.nav);return}if(d.action){action(d.action);return}if(d.selectPet&&Object.hasOwn(types,page())){const type=page();if(!state.pets.some(p=>p.id===d.selectPet))return;openedPets[type]=d.selectPet;state.selected=d.selectPet;setPeriod(today(),type);save();yearView=false;render();return}if(d.editMedicine){const m=state.medicines.find(x=>x.id===d.editMedicine);if(m)editMedicine(m);return}if(d.medicineColor&&validColor(d.medicineColor)){const input=$('#medicineColor');if(input){input.value=d.medicineColor;updateColorPalette(input.value)}return}if(d.deleteMedicine){const m=state.medicines.find(x=>x.id===d.deleteMedicine);if(m&&confirm('Удалить лекарство из списка? Записи в календаре сохранятся.')){const previous=state;state={...state,medicines:state.medicines.filter(x=>x.id!==m.id),events:state.events.map(ev=>ev.type==='med'&&findMedicine(ev)?.id===m.id?{...ev,medicineId:m.id,medicineColor:m.color}:ev)};if(!save()){state=previous;return}close();toast('Лекарство удалено из списка');render()}return}if(d.editPet){editPet(state.pets.find(p=>p.id===d.editPet));return}if(d.day){setPeriod(d.day);render();return}if(d.yearmonth){setPeriod(d.yearmonth+'-01');yearView=false;render();return}if(d.event){let ev=state.events.find(x=>x.id===d.event);if(ev)editEvent(ev.type,ev);return}if(d.deletePet&&confirm('Удалить питомца и все его записи?')){state.pets=state.pets.filter(p=>p.id!==d.deletePet);state.events=state.events.filter(e=>e.petId!==d.deletePet);if(state.selected===d.deletePet)state.selected=state.pets[0]?.id||null;for(const type of Object.keys(openedPets)){if(openedPets[type]===d.deletePet){openedPets[type]=null;openedPeriods[type]=null}}close();if(save())toast('Питомец удалён');render()}if(d.deleteEvent&&confirm('Удалить эту запись?')){state.events=state.events.filter(e=>e.id!==d.deleteEvent);close();if(save())toast('Запись удалена');render()}});
+function action(a){if(a==='crop-done'){finishPhotoCrop(true);return}if(a==='crop-cancel'){finishPhotoCrop(false);return}if(a==='crop-photo'){if(mode?.kind==='pet'&&!mode.photoLoading){if(validPhoto(mode.photo))openPhotoCrop(mode,mode);else $('#petPhotoInput').click()}return}if(a==='pick-photo'){if(mode?.kind==='pet')$('#petPhotoInput').click();return}if(a==='remove-photo'){if(mode?.kind==='pet'){mode.photoToken=(mode.photoToken||0)+1;mode.photo='';Object.assign(mode,cropValues({}));mode.photoLoading=false;$('#petPhotoInput').value='';$('#photoStatus').textContent='';refreshPhoto()}return}if(a==='add-medicine')editMedicine();else if(a==='add-pet')editPet();else if(a==='add-event')editEvent(page());else if(a==='close')close();else if(a==='today'){setPeriod(today());render()}else if(a==='month-view'){yearView=false;render()}else if(a==='year-view'){year=Number(month.slice(0,4));yearView=true;render()}else if(a==='prev-year'||a==='next-year'){let y=year+(a==='prev-year'?-1:1);if(y>=1&&y<=9999)setPeriod(defaultDayForYear(y));render()}else if(a==='prev'||a==='next'){let d=parse(month+'-01');d.setMonth(d.getMonth()+(a==='prev'?-1:1));setPeriod(date(d).slice(0,7)+'-01');render()}else if(a==='export'){let u=URL.createObjectURL(new Blob([JSON.stringify({version:3,...state},null,2)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='PETS-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}else if(a==='import')$('#importfile').click()}
+document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;let d=b.dataset;if(d.nav){go(d.nav);return}if(d.action){action(d.action);return}if(d.selectPet&&Object.hasOwn(types,page())){const type=page();if(!state.pets.some(p=>p.id===d.selectPet))return;openedPets[type]=d.selectPet;state.selected=d.selectPet;setPeriod(today(),type);save();yearView=false;render();return}if(d.editMedicine){const m=state.medicines.find(x=>x.id===d.editMedicine);if(m)editMedicine(m);return}if(d.medicineColor&&validColor(d.medicineColor)){const input=$('#medicineColor');if(input){input.value=d.medicineColor;updateColorPalette(input.value)}return}if(d.deleteMedicine){const m=state.medicines.find(x=>x.id===d.deleteMedicine);if(m&&confirm('Удалить лекарство из списка? Записи в календаре сохранятся.')){const previous=state;state={...state,medicines:state.medicines.filter(x=>x.id!==m.id),events:state.events.map(ev=>ev.type==='med'&&findMedicine(ev)?.id===m.id?{...ev,medicineId:m.id,medicineColor:m.color}:ev)};if(!save()){state=previous;return}close();toast('Лекарство удалено из списка');render()}return}if(d.petPhoto){const p=state.pets.find(x=>x.id===d.petPhoto);if(p){if(validPhoto(p.photo))openPhotoCrop(p);else{editPet(p);$('#petPhotoInput').click()}}return}if(d.editPet){editPet(state.pets.find(p=>p.id===d.editPet));return}if(d.day){setPeriod(d.day);render();return}if(d.yearmonth){setPeriod(d.yearmonth+'-01');yearView=false;render();return}if(d.event){let ev=state.events.find(x=>x.id===d.event);if(ev)editEvent(ev.type,ev);return}if(d.deletePet&&confirm('Удалить питомца и все его записи?')){state.pets=state.pets.filter(p=>p.id!==d.deletePet);state.events=state.events.filter(e=>e.petId!==d.deletePet);if(state.selected===d.deletePet)state.selected=state.pets[0]?.id||null;for(const type of Object.keys(openedPets)){if(openedPets[type]===d.deletePet){openedPets[type]=null;openedPeriods[type]=null}}close();if(save())toast('Питомец удалён');render()}if(d.deleteEvent&&confirm('Удалить эту запись?')){state.events=state.events.filter(e=>e.id!==d.deleteEvent);close();if(save())toast('Запись удалена');render()}});
 $('#form').addEventListener('submit',e=>{e.preventDefault();if(!mode)return;let data=Object.fromEntries(new FormData(e.target));for(let k in data)data[k]=String(data[k]).trim();if(mode.kind==='medicine'){if(!data.name||!validColor(data.color))return;if(state.medicines.some(m=>m.id!==mode.id&&medName(m.name)===medName(data.name))){toast('Лекарство с таким названием уже есть');return}const m={id:mode.id||uid(),name:data.name,color:data.color},old=state.medicines.find(x=>x.id===m.id),previous=state;state={...state,medicines:old?state.medicines.map(x=>x.id===m.id?m:x):[...state.medicines,m],events:state.events.map(ev=>ev.type==='med'&&(ev.medicineId===m.id||(!ev.medicineId&&[medName(m.name),medName(old?.name)].includes(medName(ev.title))&&medName(ev.title)))?{...ev,title:m.name,medicineId:m.id,medicineColor:m.color}:ev)};if(!save()){state=previous;return}close();toast('Лекарство сохранено');render();return}if(mode.kind==='pet'){if(!data.name||mode.photoLoading)return;if(data.sterilization!=='yes')data.sterilizationDate='';let p={...data,photo:validPhoto(mode.photo)?mode.photo:'',...cropValues(mode),id:mode.id||uid()},i=state.pets.findIndex(x=>x.id===p.id),previousPets=state.pets.slice(),previousSelected=state.selected;if(i<0){state.pets.push(p);state.selected=p.id}else state.pets[i]=p;if(!save()){state.pets=previousPets;state.selected=previousSelected;return}close();toast('Карточка сохранена');render() }else{if(mode.type==='med'){const m=state.medicines.find(x=>x.id===data.medicineId)||state.medicines.find(x=>medName(x.name)===medName(data.title));if(m){data.title=m.name;data.medicineId=m.id;data.medicineColor=m.color}else if(mode.original&&medName(mode.original.title)===medName(data.title)){data.medicineId=mode.original.medicineId||'';data.medicineColor=medicineColor(mode.original)}else{delete data.medicineId;delete data.medicineColor}}let ev={...data,id:mode.id||uid(),type:mode.type,created:new Date().toISOString()},i=state.events.findIndex(x=>x.id===ev.id);if(!state.pets.some(p=>p.id===ev.petId)||!ev.date||ev.type==='med'&&!ev.title)return;if(i<0)state.events.push(ev);else state.events[i]=ev;state.selected=ev.petId;openedPets[ev.type]=ev.petId;setPeriod(ev.date,ev.type);close();if(save())toast('Запись сохранена');render()}});
 function updateColorPalette(color){document.querySelectorAll('.medicine-color-option').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.medicineColor.toLowerCase()===color.toLowerCase())))}
 document.addEventListener('change',e=>{if(e.target.id==='medicineSelect'){updateMedicineSelect();return}if(e.target.id==='medicineColor'){updateColorPalette(e.target.value);return}if(e.target.id==='petPhotoInput'){const file=e.target.files?.[0];e.target.value='';if(file)loadPhoto(file);return}if(e.target.name==='kind'){refreshPhoto()}if(e.target.id==='yearSelect'&&current()&&/^\d{4}$/.test(e.target.value)){setPeriod(defaultDayForYear(e.target.value));yearView=false;render();return}if(e.target.id==='monthSelect'&&current()&&/^\d{4}-\d{2}$/.test(e.target.value)){setPeriod(e.target.value+'-01');render();return}if(e.target.name==='birthday')updateAge();if(e.target.name==='sterilization')updateSterilization()});
-document.addEventListener('input',e=>{if(e.target.id==='photoZoom'&&mode?.kind==='pet'){mode.photoZoom=clamp(e.target.value,1,3,1);applyCrop();return}if(e.target.name==='birthday')updateAge()});
-let cropDrag=null;
-document.addEventListener('pointerdown',e=>{const preview=e.target.closest?.('#petPhotoPreview');if(!preview||mode?.kind!=='pet'||!validPhoto(mode.photo)||e.button!==0)return;e.preventDefault();preview.focus();preview.setPointerCapture?.(e.pointerId);cropDrag={preview,owner:mode,id:e.pointerId,x:e.clientX,y:e.clientY};});
-document.addEventListener('pointermove',e=>{if(!cropDrag||cropDrag.owner!==mode||cropDrag.id!==e.pointerId)return;shiftCrop(e.clientX-cropDrag.x,e.clientY-cropDrag.y,cropDrag.preview);cropDrag.x=e.clientX;cropDrag.y=e.clientY;});
-function stopCropDrag(e){if(cropDrag?.id===e.pointerId)cropDrag=null}
-document.addEventListener('pointerup',stopCropDrag);document.addEventListener('pointercancel',stopCropDrag);
-document.addEventListener('keydown',e=>{if(e.target.id!=='petPhotoPreview'||mode?.kind!=='pet'||!validPhoto(mode.photo))return;const delta={ArrowLeft:[-8,0],ArrowRight:[8,0],ArrowUp:[0,-8],ArrowDown:[0,8]}[e.key];if(delta){e.preventDefault();shiftCrop(delta[0],delta[1],e.target)}});
+document.addEventListener('input',e=>{if(e.target.name==='birthday')updateAge()});
+document.addEventListener('pointerdown',e=>{
+  if(!photoCrop||!e.target.closest?.('#cropFrame')||e.button!==0||cropPointers.size>=2)return;
+  e.preventDefault();const frame=cropFrame();frame.focus({preventScroll:true});frame.setPointerCapture?.(e.pointerId);
+  cropPointers.set(e.pointerId,cropPoint(e));
+});
+document.addEventListener('pointermove',e=>{
+  if(!photoCrop||!cropPointers.has(e.pointerId))return;
+  e.preventDefault();const before=cropGesture();cropPointers.set(e.pointerId,cropPoint(e));const after=cropGesture();
+  transformCrop(before,after,before.distance>0&&after.distance>0?after.distance/before.distance:1);
+},{passive:false});
+function stopCropPointer(e){cropPointers.delete(e.pointerId)}
+document.addEventListener('pointerup',stopCropPointer);document.addEventListener('pointercancel',stopCropPointer);document.addEventListener('lostpointercapture',stopCropPointer);
+document.addEventListener('wheel',e=>{
+  if(!photoCrop||!e.target.closest?.('#cropFrame'))return;e.preventDefault();
+  const point=cropPoint(e),delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?240:1);
+  transformCrop(point,point,Math.exp(-delta*.0025));
+},{passive:false});
+document.addEventListener('keydown',e=>{
+  if(!photoCrop||e.target.id!=='cropFrame')return;
+  const frame=cropFrame(),point={x:frame.clientWidth/2,y:frame.clientHeight/2};
+  const delta={ArrowLeft:[-8,0],ArrowRight:[8,0],ArrowUp:[0,-8],ArrowDown:[0,8]}[e.key];
+  if(delta){e.preventDefault();transformCrop(point,{x:point.x+delta[0],y:point.y+delta[1]})}
+  else if(['+','=','-','_'].includes(e.key)){e.preventDefault();transformCrop(point,point,['+','='].includes(e.key)?1.12:1/1.12)}
+});
+$('#cropModal').addEventListener('cancel',e=>{e.preventDefault();finishPhotoCrop(false)});
+$('#cropModal').addEventListener('close',()=>{if(!$('#cropModal').open){photoCrop=null;cropPointers.clear()}});
 
 $('#importfile').addEventListener('change',async e=>{let file=e.target.files[0];e.target.value='';if(!file)return;try{let x=JSON.parse(await file.text()),valid=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(parse(s))&&date(parse(s))===s;if(!Array.isArray(x.pets)||!Array.isArray(x.events)||(x.medicines!==undefined&&!validMedicines(x.medicines))||!x.pets.every(p=>p&&typeof p.id==='string'&&typeof p.name==='string'&&p.name.trim()&&(!p.kind||Object.hasOwn(kinds,p.kind))&&(!p.birthday||valid(p.birthday))&&(!p.sterilization||['unknown','yes','no'].includes(p.sterilization))&&(!p.sterilizationDate||valid(p.sterilizationDate))&&(!p.photo||validPhoto(p.photo)))||new Set(x.pets.map(p=>p.id)).size!==x.pets.length||!x.events.every(e=>e&&typeof e.id==='string'&&x.pets.some(p=>p.id===e.petId)&&Object.hasOwn(types,e.type)&&valid(e.date))||new Set(x.events.map(e=>e.id)).size!==x.events.length)throw Error('invalid');if(confirm('Заменить текущие данные резервной копией?')){state={pets:x.pets,events:x.events,medicines:x.medicines||[],selected:x.pets[0]?.id||null};for(const type of Object.keys(openedPets)){openedPets[type]=null;openedPeriods[type]=null}if(save())toast('Данные восстановлены');render()}}catch{toast('Не удалось прочитать резервную копию PETS.')}});
 document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});

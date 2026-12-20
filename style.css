@@ -96,20 +96,25 @@ button,a,input,select,textarea{touch-action:manipulation}
 .photo-remove{background:none;color:var(--ink);text-decoration:underline;font-size:14px;padding:4px 0}
 #modalActions button:disabled{opacity:.5;cursor:wait}
 
-/* v1.9: adjustable, non-destructive photo crop. */
-.pet-photo-editor .photo-preview{width:128px;height:128px;max-width:45%;aspect-ratio:1;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;position:relative}
-.pet-photo-editor .photo-preview:active{cursor:grabbing}
-.pet-photo-editor .photo-preview img{pointer-events:none;user-select:none;-webkit-user-drag:none;flex-shrink:0}
-.petcard .profile .avatar{position:relative;overflow:hidden}
-#photoCropControls{min-width:0;width:100%;margin-top:-4px}
-#photoCropControls[hidden]{display:none}
-.crop-instruction{font-size:13px;margin:0 0 8px}
-.crop-controls{display:flex;align-items:end;gap:12px}
-.crop-controls label{flex:1;min-width:0}
-#modalBody #photoZoom{width:100%;height:28px;min-height:28px;padding:0;accent-color:var(--fig);background:transparent;border:0;touch-action:pan-x}
-.crop-controls .secondary{min-height:36px;font-size:13px;padding:7px 12px}
-@media(max-width:375px){.pet-photo-editor .photo-preview{width:108px;height:108px}}
-.pet-photo-editor .photo-preview{width:clamp(96px,32vw,128px);height:auto;aspect-ratio:1;align-self:center}
+/* Photo avatar is a clickable preview, not the crop surface. */
+.pet-photo-editor .photo-preview{width:clamp(88px,26vw,112px);height:auto;aspect-ratio:1;align-self:center;cursor:pointer;position:relative;overflow:hidden;padding:0;touch-action:manipulation}
+.pet-photo-editor .photo-preview img,.petcard .profile .avatar img{pointer-events:none;user-select:none;-webkit-user-drag:none}
+.petcard .profile .avatar{position:relative;overflow:hidden;padding:0}
+.pet-photo-button{cursor:pointer;touch-action:manipulation}
+.pet-photo-button:hover,.pet-photo-editor .photo-preview:hover{outline:2px solid var(--ink);outline-offset:2px}
+
+/* v1.12 — dedicated gesture-based photo editor. */
+#cropModal{width:min(440px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;background:var(--mauve);padding:18px}
+#cropModal .modalhead{margin-bottom:14px}
+.crop-frame{display:grid;place-items:center;position:relative;width:min(100%,52dvh);max-width:100%;aspect-ratio:1;margin:0 auto;border-radius:20px;overflow:hidden;background:var(--fig);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:contain}
+.crop-frame:active{cursor:grabbing}
+.crop-frame img{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:cover;pointer-events:none;user-select:none;-webkit-user-drag:none;touch-action:none}
+.crop-frame:focus-visible{outline:2px solid var(--fig);outline-offset:3px}
+.crop-help{color:var(--ink);font-size:13px;text-align:center;margin:14px 0 0}
+#cropModal .modalactions{margin-top:16px}
+#cropModal .modalactions button{flex:1}
+@media(pointer:coarse){.crop-mouse-help{display:none}}
+@media(max-height:500px){#cropModal{padding:12px}.crop-frame{width:min(100%,42dvh)}.crop-help{margin-top:8px}#cropModal .modalactions{margin-top:10px}}
 
 /* v1.11 — medicine catalog, custom colors and multi-medicine calendar days. */
 .medicine-catalog .cardhead{flex-wrap:wrap;margin-bottom:12px}
