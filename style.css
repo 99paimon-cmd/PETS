@@ -60,3 +60,13 @@ button,a,input,select,textarea{touch-action:manipulation}
 .petnamecell.active{background:var(--fig);border-color:var(--fig);color:var(--outer-ink);outline:1px solid var(--outer-ink);outline-offset:-3px}
 .select-prompt{padding:24px 12px;color:var(--ink)}
 @media(max-width:480px){.petnamegrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.petnamecell{min-height:48px;font-size:15px;padding:10px 8px}}
+
+/* v1.5 — RITM mauve bottom navigation. */
+@media(max-width:700px){
+  #bottom.bottomnav{background:var(--mauve);border-top:1px solid var(--inner-border);color:var(--ink);backdrop-filter:none}
+  #bottom.bottomnav .navitem{background:transparent;color:var(--ink);border:1px solid transparent}
+  #bottom.bottomnav .navitem:hover{background:var(--soft)}
+  #bottom.bottomnav .navitem.active,#bottom.bottomnav .navitem.active:hover{background:var(--fig);border-color:var(--fig);color:var(--outer-ink)}
+  #bottom.bottomnav .navitem:focus-visible{outline:2px solid var(--fig);outline-offset:1px}
+  #bottom.bottomnav .navitem.active:focus-visible{outline-color:var(--outer-ink);outline-offset:-3px}
+}
