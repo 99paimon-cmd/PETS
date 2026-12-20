@@ -136,3 +136,29 @@ button,a,input,select,textarea{touch-action:manipulation}
 .day.med-colored.selected{outline:2px solid #fff;outline-offset:-3px;box-shadow:inset 0 0 0 5px #211b1b}
 .tile.eventmark.med[style]{background:var(--medicine-color);color:var(--medicine-ink);border:1px solid #211b1b55}
 @media(max-width:480px){.medicine-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.medicine-cell{gap:7px;padding:8px}.medicine-swatch{width:18px;height:18px}.medicine-palette{gap:5px}}
+
+/* v1.13 — annual medicine calendar with exact colored dates. */
+.calendar-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.cardhead .calendar-toggle{color:var(--ink);background:var(--surface);border:1px solid var(--inner-border);border-radius:9px;padding:7px 10px;min-height:36px;font-size:13px;font-weight:650;white-space:nowrap}
+.cardhead .calendar-toggle.active{background:var(--fig);color:var(--outer-ink);border-color:var(--fig)}
+.med-year-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.med-year-month{min-width:0;display:block;text-align:left;background:var(--surface);border:1px solid var(--inner-border);border-radius:12px;padding:10px;color:var(--ink)}
+.med-year-month:hover{background:var(--mauve)}
+.med-year-month>strong{display:block;font-size:14px;margin-bottom:8px;line-height:1.2}
+.mini-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(7,minmax(0,1fr));gap:2px}
+.mini-weekday,.mini-day,.mini-blank{display:grid;place-items:center;min-width:0;aspect-ratio:1;text-align:center;line-height:1;font-size:11px}
+.mini-weekday{font-size:10px;font-weight:600}
+.mini-day{border-radius:4px;background:#e8dfd45c;border:1px solid #715b5d33;font-variant-numeric:tabular-nums}
+.mini-day.med-colored{background:var(--day-med-bg);color:var(--day-med-ink);font-weight:750;border-color:#211b1b66}
+.mini-day.med-colored>span{background:var(--day-med-label,transparent);border-radius:2px;padding:1px}
+.mini-day.mini-today{outline:2px solid var(--ink);outline-offset:-1px}
+.last-med-list{display:grid;gap:6px}
+.last-med-row{width:100%;display:flex;align-items:center;gap:9px;background:var(--surface);border:1px solid var(--inner-border);color:var(--ink);border-radius:10px;padding:10px;text-align:left;min-height:44px}
+.last-med-row strong{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px}
+.last-med-row span{flex-shrink:0;font-size:13px;white-space:nowrap}
+@media(max-width:1050px){.med-year-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.med-year-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.med-year-month{padding:7px}.mini-calendar{gap:1px}.mini-day,.mini-weekday{font-size:9px}.mini-day.med-colored>span{padding:0}.med-year-month>strong{font-size:13px}.calendar-actions{gap:5px}.cardhead .calendar-toggle{padding:6px 9px}}
+@media(max-width:360px){.med-year-card{padding:10px}.med-year-month{padding:5px}.mini-day,.mini-weekday{font-size:8px}}
+
+/* v1.14 — the same annual calendar for vaccination and vet records. */
+.mini-day.mini-record.vax,.mini-day.mini-record.vet{color:var(--outer-ink);background:var(--fig);border-color:var(--fig);font-weight:750}
