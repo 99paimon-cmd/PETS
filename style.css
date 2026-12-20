@@ -70,3 +70,12 @@ button,a,input,select,textarea{touch-action:manipulation}
   #bottom.bottomnav .navitem:focus-visible{outline:2px solid var(--fig);outline-offset:1px}
   #bottom.bottomnav .navitem.active:focus-visible{outline-color:var(--outer-ink);outline-offset:-3px}
 }
+
+/* v1.6 — calendar year and month selection. */
+.yearpicker{display:flex;align-items:center;gap:14px;padding:13px 15px}
+.yearpicker label{font-size:15px;font-weight:650;flex:0 0 auto;color:var(--ink)}
+.yearpicker select{width:100%;max-width:260px;min-width:0;font-size:16px}
+.calendarcard .period{gap:8px}
+.calendarcard .period .ghost{flex:0 0 40px}
+.calendarcard .monthpicker{flex:1;min-width:0;width:100%;text-align:center;background:var(--surface);color:var(--ink);border:1px solid var(--inner-border);border-radius:11px;font-size:16px;font-weight:650;padding:9px 5px}
+@media(max-width:480px){.yearpicker{gap:10px;padding:12px}.yearpicker select{max-width:none}.calendarcard .period{gap:5px}.calendarcard .monthpicker{font-size:15px;padding:8px 4px}}
